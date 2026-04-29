@@ -1,0 +1,518 @@
+/* WideLife frontend — vanilla JS, no framework */
+(function () {
+  'use strict';
+
+  const PRESET_COLORS = ['#6366f1', '#10b981', '#06b6d4', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6', '#14b8a6'];
+  const STATUSES = ['idea', 'active', 'paused', 'done', 'archived'];
+  const HORIZONS = ['1 month', '3 months', '6 months', '1 year', '5 years', 'life'];
+
+  let state = { goals: [] };
+  let selectedColor = PRESET_COLORS[0];
+  let confirmResolve = null;
+
+  const $ = (sel) => document.querySelector(sel);
+  const els = {
+    error: $('#error-banner'),
+    tabMap: $('#tab-map'),
+    tabList: $('#tab-list'),
+    viewMap: $('#view-map'),
+    viewList: $('#view-list'),
+    mapSvg: $('#map-svg'),
+    mapNodes: $('#map-nodes'),
+    mapWrap: $('#map-wrap'),
+    mapCompact: $('#map-compact'),
+    mapEmpty: $('#map-empty'),
+    mapCount: $('#map-count'),
+    listEmpty: $('#list-empty'),
+    listCount: $('#list-count'),
+    grid: $('#goal-grid'),
+    goalModal: $('#goal-modal-backdrop'),
+    goalForm: $('#goal-form'),
+    goalFormError: $('#goal-form-error'),
+    detailBackdrop: $('#detail-backdrop'),
+    detailBody: $('#detail-body'),
+    detailTitle: $('#detail-title'),
+    confirmBackdrop: $('#confirm-backdrop'),
+    confirmDesc: $('#confirm-desc'),
+    toast: $('#toast'),
+  };
+
+  /* ---------- helpers ---------- */
+  function showError(msg) {
+    if (!msg) { els.error.hidden = true; els.error.textContent = ''; return; }
+    els.error.hidden = false;
+    els.error.textContent = msg;
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    els.toast.hidden = false;
+    els.toast.textContent = msg;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { els.toast.hidden = true; }, 2600);
+  }
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[ch]));
+  }
+
+  function fmtDate(d) {
+    if (!d) return '';
+    return d;
+  }
+
+  function priorityLabel(p) {
+    if (p >= 5) return '★★★ High';
+    if (p === 4) return '★★ Med-high';
+    if (p === 3) return '★ Medium';
+    if (p === 2) return '· Low-med';
+    return '· Low';
+  }
+
+  async function api(path, opts) {
+    const res = await fetch(path, {
+      headers: { 'Content-Type': 'application/json' },
+      ...opts,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('Request failed: ' + res.status));
+    return data;
+  }
+
+  async function reload() {
+    try {
+      showError('');
+      const data = await api('/api/state');
+      state = data;
+      render();
+    } catch (e) {
+      showError('Could not load your life map. Is the Worker running? (' + e.message + ')');
+    }
+  }
+
+  function getGoal(id) {
+    return state.goals.find((g) => g.id === Number(id));
+  }
+
+  /* ---------- routing ---------- */
+  function currentRoute() {
+    const h = location.hash || '#/';
+    if (h.startsWith('#/list')) return { view: 'list' };
+    const m = h.match(/^#\/goal\/(\d+)/);
+    if (m) return { view: 'goal', id: Number(m[1]) };
+    return { view: 'map' };
+  }
+
+  function render() {
+    const route = currentRoute();
+    const isList = route.view === 'list';
+    els.viewMap.hidden = isList;
+    els.viewList.hidden = !isList;
+    els.tabMap.setAttribute('aria-selected', String(!isList));
+    els.tabList.setAttribute('aria-selected', String(isList));
+
+    renderMap();
+    renderList();
+
+    // Detail dialog driven by hash
+    if (route.view === 'goal') {
+      const g = getGoal(route.id);
+      if (g) openDetail(g.id, true);
+      else { closeDetail(true); }
+    } else {
+      closeDetail(true);
+    }
+  }
+
+  window.addEventListener('hashchange', render);
+  window.addEventListener('resize', () => { if (!els.viewMap.hidden) renderMap(); });
+
+  /* ---------- map view ---------- */
+  function renderMap() {
+    const goals = state.goals.filter((g) => g.status !== 'archived');
+    els.mapCount.textContent = goals.length ? goals.length + ' direction' + (goals.length === 1 ? '' : 's') : '';
+    const empty = goals.length === 0;
+    els.mapEmpty.hidden = !empty;
+    els.mapWrap.style.display = empty ? 'none' : '';
+    els.mapCompact.innerHTML = '';
+    els.mapNodes.innerHTML = '';
+    els.mapSvg.innerHTML = '';
+    if (empty) { els.listEmpty.hidden = state.goals.length !== 0; return; }
+
+    // Compact mobile list (CSS shows it under 720px)
+    for (const g of goals) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'goal-node';
+      b.style.setProperty('--goal-color', g.color);
+      b.dataset.goalId = g.id;
+      b.innerHTML =
+        '<h4>' + esc(g.title) + '</h4>' +
+        '<div class="meta"><span class="pill"><span class="dot"></span>' + g.progress + '%</span>' +
+        '<span class="pill">' + g.subtasks_done + '/' + g.subtasks_total + ' steps</span>' +
+        (g.due_date ? '<span class="pill">📅 ' + esc(g.due_date) + '</span>' : '') +
+        '<span class="pill">' + esc(priorityLabel(g.priority)) + '</span></div>' +
+        '<div class="progress-track"><div class="progress-fill" style="width:' + g.progress + '%"></div></div>';
+      b.addEventListener('click', () => { location.hash = '#/goal/' + g.id; });
+      els.mapCompact.appendChild(b);
+    }
+
+    // Desktop SVG map
+    const rowH = 118;
+    const height = Math.max(420, goals.length * rowH + 120);
+    els.mapWrap.style.height = height + 'px';
+    els.mapSvg.setAttribute('viewBox', '0 0 1000 ' + height);
+    els.mapSvg.setAttribute('preserveAspectRatio', 'none');
+
+    const meX = 110, meY = height / 2;
+    const me = document.createElement('div');
+    me.className = 'me-node';
+    me.style.left = (meX / 10) + '%';
+    me.style.top = meY + 'px';
+    me.innerHTML = '<div>Me<small>present</small></div>';
+    els.mapNodes.appendChild(me);
+
+    const topPad = 70;
+    const usable = height - topPad * 2;
+    const step = goals.length === 1 ? 0 : usable / (goals.length - 1 || 1);
+
+    goals.forEach((g, i) => {
+      const y = goals.length === 1 ? height / 2 : topPad + i * step;
+      const node = document.createElement('button');
+      node.type = 'button';
+      node.className = 'goal-node';
+      node.style.setProperty('--goal-color', g.color);
+      node.style.left = '42%';
+      node.style.top = y + 'px';
+      node.dataset.goalId = g.id;
+      node.setAttribute('aria-label', g.title + ', ' + g.progress + ' percent, ' + g.subtasks_done + ' of ' + g.subtasks_total + ' steps done');
+      node.innerHTML =
+        '<h4>' + esc(g.title) + '</h4>' +
+        '<div class="meta"><span class="pill"><span class="dot"></span>' + g.progress + '%</span>' +
+        '<span class="pill">' + g.subtasks_done + '/' + g.subtasks_total + '</span>' +
+        (g.due_date ? '<span class="pill">' + esc(g.due_date) + '</span>' : '') +
+        '<span class="pill">' + esc(g.horizon) + '</span></div>' +
+        '<div class="progress-track"><div class="progress-fill" style="width:' + g.progress + '%"></div></div>';
+      node.addEventListener('click', () => { location.hash = '#/goal/' + g.id; });
+      els.mapNodes.appendChild(node);
+
+      // Curve from Me to node (SVG coords: map x 0-1000)
+      const x2 = 400, y2 = y;
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const d = 'M ' + (meX + 45) + ' ' + meY + ' C 250 ' + meY + ', 260 ' + y2 + ', ' + x2 + ' ' + y2;
+      path.setAttribute('d', d);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', g.color);
+      path.setAttribute('stroke-width', '3');
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('opacity', '0.55');
+      els.mapSvg.appendChild(path);
+
+      const end = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      end.setAttribute('cx', String(x2));
+      end.setAttribute('cy', String(y2));
+      end.setAttribute('r', '6');
+      end.setAttribute('fill', g.color);
+      els.mapSvg.appendChild(end);
+    });
+
+    // Future arrow hint
+    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    label.setAttribute('x', '940');
+    label.setAttribute('y', '30');
+    label.setAttribute('fill', '#9aa3b5');
+    label.setAttribute('font-size', '15');
+    label.setAttribute('text-anchor', 'end');
+    label.textContent = 'future →';
+    els.mapSvg.appendChild(label);
+  }
+
+  /* ---------- list view ---------- */
+  function renderList() {
+    const goals = state.goals;
+    els.listCount.textContent = goals.length ? goals.length + ' big direction' + (goals.length === 1 ? '' : 's') : 'A calm overview of everything that matters.';
+    els.listEmpty.hidden = goals.length !== 0;
+    els.grid.innerHTML = '';
+    for (const g of goals) {
+      const card = document.createElement('article');
+      card.className = 'card';
+      card.style.setProperty('--goal-color', g.color);
+      card.innerHTML =
+        '<h3>' + esc(g.title) + '</h3>' +
+        (g.why ? '<p class="why">' + esc(g.why) + '</p>' : '') +
+        '<div class="card-meta">' +
+          '<span class="badge status-' + esc(g.status) + '">' + esc(g.status) + '</span>' +
+          '<span class="badge">P' + g.priority + '</span>' +
+          '<span class="badge">' + esc(g.horizon) + '</span>' +
+          (g.due_date ? '<span class="badge">📅 ' + esc(g.due_date) + '</span>' : '') +
+        '</div>' +
+        '<div><div class="meta muted" style="font-size:13px">' + g.progress + '% · ' + g.subtasks_done + '/' + g.subtasks_total + ' steps</div>' +
+        '<div class="progress-track"><div class="progress-fill" style="width:' + g.progress + '%"></div></div></div>' +
+        '<div class="card-actions">' +
+          '<button type="button" class="btn btn-small" data-act="open">Open</button>' +
+          '<button type="button" class="btn btn-small" data-act="edit">Edit</button>' +
+          '<button type="button" class="btn btn-small" data-act="del">Delete</button>' +
+        '</div>';
+      card.querySelector('[data-act="open"]').addEventListener('click', () => { location.hash = '#/goal/' + g.id; });
+      card.querySelector('[data-act="edit"]').addEventListener('click', () => openGoalModal(g));
+      card.querySelector('[data-act="del"]').addEventListener('click', async () => {
+        const ok = await confirmDialog('Delete “' + g.title + '”?', 'This removes the goal and all its subtasks. This cannot be undone.');
+        if (!ok) return;
+        try { await api('/api/goals/' + g.id, { method: 'DELETE' }); toast('Goal deleted'); await reload(); }
+        catch (e) { showError(e.message); }
+      });
+      els.grid.appendChild(card);
+    }
+  }
+
+  /* ---------- add / edit modal ---------- */
+  function renderSwatches(selected) {
+    const wrap = $('#goal-colors');
+    wrap.innerHTML = '';
+    PRESET_COLORS.forEach((c) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'swatch';
+      b.style.background = c;
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(c === selected));
+      b.setAttribute('aria-label', 'Color ' + c);
+      b.addEventListener('click', () => { selectedColor = c; renderSwatches(c); });
+      wrap.appendChild(b);
+    });
+  }
+
+  function openGoalModal(goal) {
+    els.goalForm.reset();
+    els.goalFormError.hidden = true;
+    $('#goal-id').value = goal ? goal.id : '';
+    $('#goal-modal-title').textContent = goal ? 'Edit goal' : 'New goal';
+    if (goal) {
+      $('#goal-title').value = goal.title;
+      $('#goal-why').value = goal.why || '';
+      $('#goal-status').value = goal.status;
+      $('#goal-priority').value = String(goal.priority);
+      $('#goal-horizon').value = goal.horizon;
+      $('#goal-due').value = goal.due_date || '';
+      selectedColor = goal.color || PRESET_COLORS[0];
+    } else {
+      selectedColor = PRESET_COLORS[state.goals.length % PRESET_COLORS.length];
+    }
+    renderSwatches(selectedColor);
+    els.goalModal.hidden = false;
+    setTimeout(() => $('#goal-title').focus(), 30);
+  }
+
+  function closeGoalModal() { els.goalModal.hidden = true; }
+
+  els.goalForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = $('#goal-id').value;
+    const title = $('#goal-title').value.trim();
+    if (!title) {
+      els.goalFormError.hidden = false;
+      els.goalFormError.textContent = 'Please give your goal a title.';
+      return;
+    }
+    const payload = {
+      title,
+      why: $('#goal-why').value.trim(),
+      status: $('#goal-status').value,
+      priority: Number($('#goal-priority').value),
+      horizon: $('#goal-horizon').value,
+      color: selectedColor,
+      due_date: $('#goal-due').value || null,
+    };
+    try {
+      if (id) await api('/api/goals/' + id, { method: 'PATCH', body: JSON.stringify(payload) });
+      else await api('/api/goals', { method: 'POST', body: JSON.stringify(payload) });
+      closeGoalModal();
+      toast(id ? 'Goal updated' : 'New direction added');
+      await reload();
+    } catch (err) {
+      els.goalFormError.hidden = false;
+      els.goalFormError.textContent = err.message;
+    }
+  });
+
+  /* ---------- detail panel ---------- */
+  function openDetail(id, fromHash) {
+    const g = getGoal(id);
+    if (!g) return;
+    renderDetail(g);
+    els.detailBackdrop.hidden = false;
+    if (!fromHash) { /* hash already set by caller */ }
+  }
+
+  function closeDetail(silent) {
+    els.detailBackdrop.hidden = true;
+    if (!silent && currentRoute().view === 'goal') location.hash = '#/';
+  }
+
+  function renderDetail(g) {
+    els.detailTitle.textContent = g.title;
+    const body = els.detailBody;
+    body.innerHTML =
+      '<div class="detail-meta">' +
+        '<span class="badge status-' + esc(g.status) + '">' + esc(g.status) + '</span>' +
+        '<span class="badge">' + g.progress + '% complete</span>' +
+        '<span class="badge">' + g.subtasks_done + '/' + g.subtasks_total + ' steps</span>' +
+      '</div>' +
+      '<div class="progress-track"><div class="progress-fill" style="width:' + g.progress + '%;background:' + esc(g.color) + '"></div></div>' +
+      '<div class="detail-grid">' +
+        '<div class="field"><label for="d-title">Title</label><input id="d-title" value="' + esc(g.title) + '" maxlength="200" /></div>' +
+        '<div class="field"><label for="d-due">Due date</label><input id="d-due" type="date" value="' + esc(g.due_date || '') + '" /></div>' +
+        '<div class="field"><label for="d-status">Status</label><select id="d-status">' +
+          STATUSES.map((s) => '<option value="' + s + '"' + (s === g.status ? ' selected' : '') + '>' + s + '</option>').join('') +
+        '</select></div>' +
+        '<div class="field"><label for="d-priority">Priority</label><select id="d-priority">' +
+          [1, 2, 3, 4, 5].map((p) => '<option value="' + p + '"' + (p === g.priority ? ' selected' : '') + '>' + p + '</option>').join('') +
+        '</select></div>' +
+        '<div class="field"><label for="d-horizon">Horizon</label><select id="d-horizon">' +
+          HORIZONS.map((h) => '<option value="' + esc(h) + '"' + (h === g.horizon ? ' selected' : '') + '>' + esc(h) + '</option>').join('') +
+        '</select></div>' +
+        '<div class="field"><label for="d-color">Color</label><select id="d-color">' +
+          PRESET_COLORS.map((c) => '<option value="' + c + '"' + (c === g.color ? ' selected' : '') + '>' + c + '</option>').join('') +
+        '</select></div>' +
+      '</div>' +
+      '<div class="field"><label for="d-why">Why / vision</label><textarea id="d-why" rows="2">' + esc(g.why || '') + '</textarea></div>' +
+      '<p class="form-error" id="d-error" role="alert" hidden></p>' +
+      '<h4>Small steps</h4>' +
+      '<ul class="subtasks" id="d-subs"></ul>' +
+      '<form class="add-sub" id="d-addsub"><label for="d-newsub" class="muted" style="position:absolute;left:-9999px">New step</label>' +
+      '<input id="d-newsub" placeholder="Add a small step…" maxlength="300" autocomplete="off" />' +
+      '<button class="btn btn-primary" type="submit">Add</button></form>' +
+      '<div class="danger-zone"><span class="muted">Done with this direction?</span>' +
+      '<button class="btn btn-danger btn-small" type="button" id="d-delete">Delete goal</button></div>';
+
+    const patch = async (payload) => {
+      try {
+        await api('/api/goals/' + g.id, { method: 'PATCH', body: JSON.stringify(payload) });
+        await reload();
+        const updated = getGoal(g.id);
+        if (updated) renderDetail(updated);
+      } catch (e) { const er = $('#d-error'); er.hidden = false; er.textContent = e.message; }
+    };
+
+    $('#d-title').addEventListener('change', (e) => {
+      const v = e.target.value.trim();
+      if (!v) { e.target.value = g.title; return; }
+      patch({ title: v });
+    });
+    $('#d-why').addEventListener('change', (e) => patch({ why: e.target.value.trim() }));
+    $('#d-status').addEventListener('change', (e) => patch({ status: e.target.value }));
+    $('#d-priority').addEventListener('change', (e) => patch({ priority: Number(e.target.value) }));
+    $('#d-horizon').addEventListener('change', (e) => patch({ horizon: e.target.value }));
+    $('#d-color').addEventListener('change', (e) => patch({ color: e.target.value }));
+    $('#d-due').addEventListener('change', (e) => patch({ due_date: e.target.value || null }));
+
+    const ul = $('#d-subs');
+    ul.innerHTML = '';
+    if (g.subtasks.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'muted';
+      li.textContent = 'No steps yet — add the tiniest first move.';
+      ul.appendChild(li);
+    }
+    for (const s of g.subtasks) {
+      const li = document.createElement('li');
+      li.className = 'subtask' + (s.done ? ' done' : '');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!s.done;
+      cb.setAttribute('aria-label', 'Mark "' + s.title + '" done');
+      cb.addEventListener('change', async () => {
+        try { await api('/api/subtasks/' + s.id, { method: 'PATCH', body: JSON.stringify({ done: cb.checked ? 1 : 0 }) }); await reload(); const u = getGoal(g.id); if (u) renderDetail(u); }
+        catch (e) { showError(e.message); }
+      });
+      const inp = document.createElement('input');
+      inp.className = 'sub-title';
+      inp.value = s.title;
+      inp.maxLength = 300;
+      inp.setAttribute('aria-label', 'Subtask title');
+      inp.addEventListener('change', async () => {
+        const v = inp.value.trim();
+        if (!v) { inp.value = s.title; return; }
+        try { await api('/api/subtasks/' + s.id, { method: 'PATCH', body: JSON.stringify({ title: v }) }); await reload(); }
+        catch (e) { showError(e.message); }
+      });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'icon-btn';
+      del.style.width = '40px'; del.style.height = '40px';
+      del.setAttribute('aria-label', 'Delete subtask ' + s.title);
+      del.textContent = '🗑';
+      del.addEventListener('click', async () => {
+        try { await api('/api/subtasks/' + s.id, { method: 'DELETE' }); await reload(); const u = getGoal(g.id); if (u) renderDetail(u); }
+        catch (e) { showError(e.message); }
+      });
+      li.append(cb, inp, del);
+      ul.appendChild(li);
+    }
+
+    $('#d-addsub').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = $('#d-newsub').value.trim();
+      if (!v) return;
+      try {
+        await api('/api/goals/' + g.id + '/subtasks', { method: 'POST', body: JSON.stringify({ title: v }) });
+        await reload();
+        const u = getGoal(g.id);
+        if (u) renderDetail(u);
+      } catch (err) { const er = $('#d-error'); er.hidden = false; er.textContent = err.message; }
+    });
+
+    $('#d-delete').addEventListener('click', async () => {
+      const ok = await confirmDialog('Delete “' + g.title + '”?', 'This removes the goal and all its subtasks.');
+      if (!ok) return;
+      try {
+        await api('/api/goals/' + g.id, { method: 'DELETE' });
+        closeDetail();
+        location.hash = '#/list';
+        toast('Goal deleted');
+        await reload();
+      } catch (e) { showError(e.message); }
+    });
+  }
+
+  /* ---------- confirm dialog ---------- */
+  function confirmDialog(title, desc) {
+    $('#confirm-title').textContent = title;
+    els.confirmDesc.textContent = desc || '';
+    els.confirmBackdrop.hidden = false;
+    return new Promise((resolve) => { confirmResolve = resolve; });
+  }
+  function resolveConfirm(v) {
+    els.confirmBackdrop.hidden = true;
+    if (confirmResolve) { confirmResolve(v); confirmResolve = null; }
+  }
+
+  /* ---------- global events ---------- */
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-action]');
+    if (!t) return;
+    const a = t.dataset.action;
+    if (a === 'open-add') openGoalModal(null);
+    if (a === 'close-goal-modal') closeGoalModal();
+    if (a === 'close-detail') { closeDetail(); }
+    if (a === 'confirm-yes') resolveConfirm(true);
+    if (a === 'confirm-no') resolveConfirm(false);
+  });
+  $('#add-goal-btn').addEventListener('click', () => openGoalModal(null));
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (!els.confirmBackdrop.hidden) resolveConfirm(false);
+      else if (!els.detailBackdrop.hidden) closeDetail();
+      else if (!els.goalModal.hidden) closeGoalModal();
+    }
+  });
+  els.goalModal.addEventListener('click', (e) => { if (e.target === els.goalModal) closeGoalModal(); });
+  els.detailBackdrop.addEventListener('click', (e) => { if (e.target === els.detailBackdrop) closeDetail(); });
+  els.confirmBackdrop.addEventListener('click', (e) => { if (e.target === els.confirmBackdrop) resolveConfirm(false); });
+
+  // Seed button via empty state? expose ?seed helper in console + auto hint
+  reload();
+})();

@@ -1,14 +1,126 @@
 import { Hono } from 'hono';
+import {
+  buildClearSessionCookie,
+  buildSessionCookie,
+  createSession,
+  destroySession,
+  getSessionUser,
+  hashPassword,
+  isValidEmail,
+  verifyPassword,
+} from './auth.ts';
 import { fetchState } from './db.ts';
-import { GOAL_HORIZONS, GOAL_STATUSES, type Env } from './types.ts';
+import { GOAL_HORIZONS, GOAL_STATUSES, type Env, type UserRow } from './types.ts';
 import { isValidDateString, isValidHexColor } from './utils.ts';
 
-export const api = new Hono<{ Bindings: Env }>();
+type AppEnv = { Bindings: Env; Variables: { user: UserRow } };
+
+export const api = new Hono<AppEnv>();
+
+function publicUser(u: UserRow): { id: number; email: string } {
+  return { id: u.id, email: u.email };
+}
+
+// --- Auth: signup / login / logout / me (public) ---
+
+api.post('/auth/signup', async (c) => {
+  let body: { email?: unknown; password?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Invalid JSON body' }, 400);
+  }
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!isValidEmail(email)) return c.json({ error: 'Enter a valid email address' }, 400);
+  if (password.length < 8) return c.json({ error: 'Password must be at least 8 characters' }, 400);
+  if (password.length > 200) return c.json({ error: 'Password is too long' }, 400);
+  try {
+    const existing = await c.env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
+    if (existing) return c.json({ error: 'An account with this email already exists' }, 409);
+    // Only the salted PBKDF2 hash is stored — never the raw password.
+    const res = await c.env.DB.prepare(
+      `INSERT INTO users (email, password_hash, created_at, updated_at)
+       VALUES (?, ?, datetime('now'), datetime('now'))`,
+    )
+      .bind(email, await hashPassword(password))
+      .run();
+    const user = await c.env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(res.meta.last_row_id).first<UserRow>();
+    if (!user) return c.json({ error: 'Failed to create account' }, 500);
+    const { token, expiresAt } = await createSession(c.env.DB, user.id);
+    c.header('Set-Cookie', buildSessionCookie(c.req.url, token, expiresAt));
+    return c.json({ user: publicUser(user) }, 201);
+  } catch (e) {
+    console.error(e);
+    return c.json({ error: 'Failed to create account' }, 500);
+  }
+});
+
+api.post('/auth/login', async (c) => {
+  let body: { email?: unknown; password?: unknown };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'Invalid JSON body' }, 400);
+  }
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!email || !password) return c.json({ error: 'Email and password are required' }, 400);
+  try {
+    const user = await c.env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first<UserRow>();
+    if (!user || !(await verifyPassword(password, user.password_hash))) {
+      return c.json({ error: 'Invalid email or password' }, 401);
+    }
+    const { token, expiresAt } = await createSession(c.env.DB, user.id);
+    c.header('Set-Cookie', buildSessionCookie(c.req.url, token, expiresAt));
+    return c.json({ user: publicUser(user) });
+  } catch (e) {
+    console.error(e);
+    return c.json({ error: 'Failed to log in' }, 500);
+  }
+});
+
+api.post('/auth/logout', async (c) => {
+  try {
+    await destroySession(c.env.DB, c.req.raw);
+  } catch (e) {
+    console.error(e);
+  }
+  c.header('Set-Cookie', buildClearSessionCookie(c.req.url));
+  return c.json({ ok: true });
+});
+
+api.get('/auth/me', async (c) => {
+  try {
+    const user = await getSessionUser(c.env.DB, c.req.raw);
+    if (!user) return c.json({ user: null });
+    return c.json({ user: publicUser(user) });
+  } catch (e) {
+    console.error(e);
+    return c.json({ error: 'Failed to check session' }, 500);
+  }
+});
+
+// --- Everything below requires a valid session (except /seed) ---
+
+api.use(async (c, next) => {
+  const path = c.req.path;
+  if (path === '/api/seed' || path.startsWith('/api/auth/')) return next();
+  let user: UserRow | null = null;
+  try {
+    user = await getSessionUser(c.env.DB, c.req.raw);
+  } catch (e) {
+    console.error(e);
+    return c.json({ error: 'Failed to check session' }, 500);
+  }
+  if (!user) return c.json({ error: 'Not logged in' }, 401);
+  c.set('user', user);
+  await next();
+});
 
 api.get('/state', async (c) => {
   try {
-    const state = await fetchState(c.env.DB);
-    return c.json(state);
+    return c.json(await fetchState(c.env.DB, c.get('user').id));
   } catch (e) {
     console.error(e);
     return c.json({ error: 'Failed to load state' }, 500);
@@ -82,6 +194,22 @@ function parseGoalFields(body: GoalCreateBody, isCreate: boolean): { ok: true; v
   return { ok: true, values };
 }
 
+async function ownGoal(db: D1Database, goalId: number, userId: number): Promise<boolean> {
+  const row = await db.prepare('SELECT id FROM goals WHERE id = ? AND user_id = ?').bind(goalId, userId).first();
+  return !!row;
+}
+
+async function ownSubtask(db: D1Database, subtaskId: number, userId: number): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `SELECT s.id FROM subtasks s JOIN goals g ON g.id = s.goal_id
+       WHERE s.id = ? AND g.user_id = ?`,
+    )
+    .bind(subtaskId, userId)
+    .first();
+  return !!row;
+}
+
 api.post('/goals', async (c) => {
   let body: GoalCreateBody;
   try {
@@ -94,10 +222,11 @@ api.post('/goals', async (c) => {
   const v = parsed.values;
   try {
     const res = await c.env.DB.prepare(
-      `INSERT INTO goals (title, why, status, priority, horizon, color, due_date, progress_manual, sort_order, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
+      `INSERT INTO goals (user_id, title, why, status, priority, horizon, color, due_date, progress_manual, sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
     )
       .bind(
+        c.get('user').id,
         v.title as string,
         (v.why as string) ?? '',
         (v.status as string) ?? 'active',
@@ -110,7 +239,7 @@ api.post('/goals', async (c) => {
       )
       .run();
     const id = res.meta.last_row_id;
-    const row = await c.env.DB.prepare('SELECT * FROM goals WHERE id = ?').bind(id).first();
+    const row = await c.env.DB.prepare('SELECT * FROM goals WHERE id = ? AND user_id = ?').bind(id, c.get('user').id).first();
     return c.json(row, 201);
   } catch (e) {
     console.error(e);
@@ -132,13 +261,12 @@ api.patch('/goals/:id', async (c) => {
   const v = parsed.values;
   if (Object.keys(v).length === 0) return c.json({ error: 'No fields to update' }, 400);
   try {
-    const existing = await c.env.DB.prepare('SELECT id FROM goals WHERE id = ?').bind(id).first();
-    if (!existing) return c.json({ error: 'Goal not found' }, 404);
+    if (!(await ownGoal(c.env.DB, id, c.get('user').id))) return c.json({ error: 'Goal not found' }, 404);
     const sets = Object.keys(v).map((k) => `${k} = ?`);
     sets.push(`updated_at = datetime('now')`);
-    const vals = [...Object.values(v), id];
-    await c.env.DB.prepare(`UPDATE goals SET ${sets.join(', ')} WHERE id = ?`).bind(...vals).run();
-    const row = await c.env.DB.prepare('SELECT * FROM goals WHERE id = ?').bind(id).first();
+    const vals = [...Object.values(v), id, c.get('user').id];
+    await c.env.DB.prepare(`UPDATE goals SET ${sets.join(', ')} WHERE id = ? AND user_id = ?`).bind(...vals).run();
+    const row = await c.env.DB.prepare('SELECT * FROM goals WHERE id = ? AND user_id = ?').bind(id, c.get('user').id).first();
     return c.json(row);
   } catch (e) {
     console.error(e);
@@ -150,11 +278,10 @@ api.delete('/goals/:id', async (c) => {
   const id = Number(c.req.param('id'));
   if (!Number.isInteger(id)) return c.json({ error: 'Invalid goal id' }, 400);
   try {
-    const existing = await c.env.DB.prepare('SELECT id FROM goals WHERE id = ?').bind(id).first();
-    if (!existing) return c.json({ error: 'Goal not found' }, 404);
+    if (!(await ownGoal(c.env.DB, id, c.get('user').id))) return c.json({ error: 'Goal not found' }, 404);
     // Delete subtasks first (D1 FK cascade may not be enforced without PRAGMA)
     await c.env.DB.prepare('DELETE FROM subtasks WHERE goal_id = ?').bind(id).run();
-    await c.env.DB.prepare('DELETE FROM goals WHERE id = ?').bind(id).run();
+    await c.env.DB.prepare('DELETE FROM goals WHERE id = ? AND user_id = ?').bind(id, c.get('user').id).run();
     return c.json({ ok: true });
   } catch (e) {
     console.error(e);
@@ -186,8 +313,7 @@ api.post('/goals/:id/subtasks', async (c) => {
     sortOrder = n;
   }
   try {
-    const goal = await c.env.DB.prepare('SELECT id FROM goals WHERE id = ?').bind(goalId).first();
-    if (!goal) return c.json({ error: 'Goal not found' }, 404);
+    if (!(await ownGoal(c.env.DB, goalId, c.get('user').id))) return c.json({ error: 'Goal not found' }, 404);
     const res = await c.env.DB.prepare(
       `INSERT INTO subtasks (goal_id, title, done, due_date, sort_order, created_at, updated_at)
        VALUES (?, ?, 0, ?, ?, datetime('now'), datetime('now'))`,
@@ -236,8 +362,7 @@ api.patch('/subtasks/:id', async (c) => {
   }
   if (Object.keys(values).length === 0) return c.json({ error: 'No fields to update' }, 400);
   try {
-    const existing = await c.env.DB.prepare('SELECT id FROM subtasks WHERE id = ?').bind(id).first();
-    if (!existing) return c.json({ error: 'Subtask not found' }, 404);
+    if (!(await ownSubtask(c.env.DB, id, c.get('user').id))) return c.json({ error: 'Subtask not found' }, 404);
     const sets = Object.keys(values).map((k) => `${k} = ?`);
     sets.push(`updated_at = datetime('now')`);
     await c.env.DB.prepare(`UPDATE subtasks SET ${sets.join(', ')} WHERE id = ?`).bind(...Object.values(values), id).run();
@@ -253,8 +378,7 @@ api.delete('/subtasks/:id', async (c) => {
   const id = Number(c.req.param('id'));
   if (!Number.isInteger(id)) return c.json({ error: 'Invalid subtask id' }, 400);
   try {
-    const existing = await c.env.DB.prepare('SELECT id FROM subtasks WHERE id = ?').bind(id).first();
-    if (!existing) return c.json({ error: 'Subtask not found' }, 404);
+    if (!(await ownSubtask(c.env.DB, id, c.get('user').id))) return c.json({ error: 'Subtask not found' }, 404);
     await c.env.DB.prepare('DELETE FROM subtasks WHERE id = ?').bind(id).run();
     return c.json({ ok: true });
   } catch (e) {
@@ -263,12 +387,28 @@ api.delete('/subtasks/:id', async (c) => {
   }
 });
 
-// Safe seed: only seeds when DB is empty unless ?force=1
+// Safe seed: only seeds when no users exist unless ?force=1.
+// Creates a demo account (demo@widelife.local) owning the sample goals.
+const DEMO_EMAIL = 'demo@widelife.local';
+const DEMO_PASSWORD = 'demo1234';
+
 api.post('/seed', async (c) => {
   try {
     const force = c.req.query('force') === '1';
-    const count = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM goals').first<{ n: number }>();
-    if ((count?.n ?? 0) > 0 && !force) return c.json({ ok: false, message: 'Database not empty, use ?force=1 to reseed' }, 409);
+    const userCount = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>();
+    if ((userCount?.n ?? 0) > 0 && !force) return c.json({ ok: false, message: 'Database not empty, use ?force=1 to reseed' }, 409);
+
+    let demo = await c.env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(DEMO_EMAIL).first<UserRow>();
+    if (!demo) {
+      const res = await c.env.DB.prepare(
+        `INSERT INTO users (email, password_hash, created_at, updated_at)
+         VALUES (?, ?, datetime('now'), datetime('now'))`,
+      )
+        .bind(DEMO_EMAIL, await hashPassword(DEMO_PASSWORD))
+        .run();
+      demo = await c.env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(res.meta.last_row_id).first<UserRow>();
+      if (!demo) return c.json({ error: 'Failed to seed' }, 500);
+    }
 
     const samples = [
       {
@@ -305,10 +445,10 @@ api.post('/seed', async (c) => {
 
     for (const [gi, g] of samples.entries()) {
       const res = await c.env.DB.prepare(
-        `INSERT INTO goals (title, why, status, priority, horizon, color, due_date, progress_manual, sort_order, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, datetime('now'), datetime('now'))`,
+        `INSERT INTO goals (user_id, title, why, status, priority, horizon, color, due_date, progress_manual, sort_order, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, datetime('now'), datetime('now'))`,
       )
-        .bind(g.title, g.why, g.status, g.priority, g.horizon, g.color, g.due_date, gi)
+        .bind(demo.id, g.title, g.why, g.status, g.priority, g.horizon, g.color, g.due_date, gi)
         .run();
       const goalId = res.meta.last_row_id;
       for (const [si, t] of g.subtasks.entries()) {
@@ -320,8 +460,8 @@ api.post('/seed', async (c) => {
           .run();
       }
     }
-    const state = await fetchState(c.env.DB);
-    return c.json({ ok: true, goals: state.goals.length }, 201);
+    const state = await fetchState(c.env.DB, demo.id);
+    return c.json({ ok: true, goals: state.goals.length, demo: { email: DEMO_EMAIL, password: DEMO_PASSWORD } }, 201);
   } catch (e) {
     console.error(e);
     return c.json({ error: 'Failed to seed' }, 500);

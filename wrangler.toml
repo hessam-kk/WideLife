@@ -1,0 +1,13 @@
+name = "widelife"
+main = "src/index.ts"
+compatibility_date = "2026-09-09"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "widelife-db"
+database_id = "12f88216-0a38-4e47-bc6b-792ab780a3b1"
+migrations_dir = "migrations"

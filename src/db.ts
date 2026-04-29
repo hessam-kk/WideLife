@@ -16,14 +16,15 @@ interface GoalWithCounts extends GoalRow {
   subtasks_done: number;
 }
 
-export async function fetchState(db: D1Database): Promise<{ goals: GoalDTO[] }> {
-  // Sort: active first, higher priority first, due date ascending (nulls last), sort_order, id
+export async function fetchState(db: D1Database, userId: number): Promise<{ goals: GoalDTO[] }> {
+  // Scoped to one user. Sort: active first, higher priority first, due date ascending (nulls last), sort_order, id
   const goalsRes = await db
     .prepare(
       `SELECT g.*,
         (SELECT COUNT(*) FROM subtasks s WHERE s.goal_id = g.id) AS subtasks_total,
         (SELECT COUNT(*) FROM subtasks s WHERE s.goal_id = g.id AND s.done = 1) AS subtasks_done
        FROM goals g
+       WHERE g.user_id = ?
        ORDER BY
          CASE g.status WHEN 'active' THEN 0 WHEN 'idea' THEN 1 WHEN 'paused' THEN 2 WHEN 'done' THEN 3 ELSE 4 END ASC,
          g.priority DESC,
@@ -32,6 +33,7 @@ export async function fetchState(db: D1Database): Promise<{ goals: GoalDTO[] }> 
          g.sort_order ASC,
          g.id ASC`,
     )
+    .bind(userId)
     .all<GoalWithCounts>();
 
   const goals = goalsRes.results ?? [];

@@ -7,6 +7,7 @@
   const HORIZONS = ['1 month', '3 months', '6 months', '1 year', '5 years', 'life'];
 
   let state = { goals: [] };
+  let currentUser = null;
   let selectedColor = PRESET_COLORS[0];
   let confirmResolve = null;
 
@@ -35,6 +36,13 @@
     confirmBackdrop: $('#confirm-backdrop'),
     confirmDesc: $('#confirm-desc'),
     toast: $('#toast'),
+    viewAuth: $('#view-auth'),
+    authForm: $('#auth-form'),
+    authError: $('#auth-error'),
+    userArea: $('#user-area'),
+    userEmail: $('#user-email'),
+    logoutBtn: $('#logout-btn'),
+    addGoalBtn: $('#add-goal-btn'),
   };
 
   /* ---------- helpers ---------- */
@@ -88,8 +96,38 @@
       state = data;
       render();
     } catch (e) {
+      if (/401|Not logged in/i.test(e.message)) {
+        currentUser = null;
+        render();
+        if (currentRoute().view !== 'auth') location.hash = '#/login';
+        return;
+      }
       showError('Could not load your life map. Is the Worker running? (' + e.message + ')');
     }
+  }
+
+  async function boot() {
+    try {
+      const me = await api('/api/auth/me');
+      currentUser = me.user;
+    } catch (e) {
+      currentUser = null;
+    }
+    updateHeader();
+    if (currentUser) {
+      if (currentRoute().view === 'auth') location.hash = '#/';
+      await reload();
+    } else {
+      if (currentRoute().view !== 'auth') location.hash = '#/login';
+      render();
+    }
+  }
+
+  function updateHeader() {
+    const loggedIn = !!currentUser;
+    els.userArea.hidden = !loggedIn;
+    els.addGoalBtn.style.display = loggedIn ? '' : 'none';
+    if (loggedIn) els.userEmail.textContent = currentUser.email;
   }
 
   function getGoal(id) {
@@ -99,6 +137,7 @@
   /* ---------- routing ---------- */
   function currentRoute() {
     const h = location.hash || '#/';
+    if (h.startsWith('#/login')) return { view: 'auth' };
     if (h.startsWith('#/list')) return { view: 'list' };
     const m = h.match(/^#\/goal\/(\d+)/);
     if (m) return { view: 'goal', id: Number(m[1]) };
@@ -106,7 +145,18 @@
   }
 
   function render() {
+    updateHeader();
+    // Logged-out visitors only see the login/signup screen.
+    if (!currentUser) {
+      els.viewAuth.hidden = false;
+      els.viewMap.hidden = true;
+      els.viewList.hidden = true;
+      closeDetail(true);
+      return;
+    }
+    els.viewAuth.hidden = true;
     const route = currentRoute();
+    if (route.view === 'auth') { location.hash = '#/'; return; }
     const isList = route.view === 'list';
     els.viewMap.hidden = isList;
     els.viewList.hidden = !isList;
@@ -502,6 +552,44 @@
   });
   $('#add-goal-btn').addEventListener('click', () => openGoalModal(null));
 
+  els.logoutBtn.addEventListener('click', async () => {
+    try { await api('/api/auth/logout', { method: 'POST' }); } catch (e) { /* ignore */ }
+    currentUser = null;
+    state = { goals: [] };
+    location.hash = '#/login';
+    render();
+    toast('Logged out');
+  });
+
+  els.authForm.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mode]');
+    if (b) els.authForm.dataset.mode = b.dataset.mode;
+  });
+
+  els.authForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const mode = els.authForm.dataset.mode || 'login';
+    const email = $('#auth-email').value.trim();
+    const password = $('#auth-password').value;
+    els.authError.hidden = true;
+    if (!email || !password) {
+      els.authError.hidden = false;
+      els.authError.textContent = 'Enter your email and password.';
+      return;
+    }
+    try {
+      const res = await api('/api/auth/' + mode, { method: 'POST', body: JSON.stringify({ email, password }) });
+      currentUser = res.user;
+      $('#auth-password').value = '';
+      location.hash = '#/';
+      toast(mode === 'signup' ? 'Account created — welcome!' : 'Welcome back!');
+      await reload();
+    } catch (err) {
+      els.authError.hidden = false;
+      els.authError.textContent = err.message;
+    }
+  });
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (!els.confirmBackdrop.hidden) resolveConfirm(false);
@@ -513,6 +601,6 @@
   els.detailBackdrop.addEventListener('click', (e) => { if (e.target === els.detailBackdrop) closeDetail(); });
   els.confirmBackdrop.addEventListener('click', (e) => { if (e.target === els.confirmBackdrop) resolveConfirm(false); });
 
-  // Seed button via empty state? expose ?seed helper in console + auto hint
-  reload();
+  // Boot: check session first, then load state (or show login).
+  boot();
 })();

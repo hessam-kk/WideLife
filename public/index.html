@@ -24,12 +24,41 @@
         <a href="#/list" id="tab-list" class="tab" role="tab" aria-selected="false">List</a>
       </nav>
       <button id="add-goal-btn" class="btn btn-primary" type="button">+ Add Goal</button>
+      <div id="user-area" class="user-area" hidden>
+        <span id="user-email" class="muted user-email"></span>
+        <button id="logout-btn" class="btn btn-small" type="button">Log out</button>
+      </div>
     </div>
   </header>
 
   <div id="error-banner" class="error-banner" role="alert" hidden></div>
 
   <main id="main" class="main">
+    <section id="view-auth" class="view" aria-label="Log in or sign up" hidden>
+      <div class="auth-wrap">
+        <div class="card auth-card">
+          <h2>Welcome to WideLife</h2>
+          <p class="muted">Log in or create an account. Each account keeps its own private life map.</p>
+          <form id="auth-form" novalidate>
+            <div class="field">
+              <label for="auth-email">Email</label>
+              <input id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com" />
+            </div>
+            <div class="field">
+              <label for="auth-password">Password <span class="muted">(8+ characters)</span></label>
+              <input id="auth-password" type="password" autocomplete="current-password" required minlength="8" placeholder="••••••••" />
+            </div>
+            <p class="form-error" id="auth-error" role="alert" hidden></p>
+            <div class="sheet-actions auth-actions">
+              <button type="submit" class="btn" data-mode="signup">Sign up</button>
+              <button type="submit" class="btn btn-primary" data-mode="login">Log in</button>
+            </div>
+          </form>
+          <p class="muted demo-hint">Just exploring? Log in as <code>demo@widelife.local</code> / <code>demo1234</code>.</p>
+        </div>
+      </div>
+    </section>
+
     <section id="view-map" class="view" aria-label="Future map">
       <div class="map-head">
         <div>

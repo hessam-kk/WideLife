@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="WideLife — a calm big-picture life planner. Map your future directions." />
+  <title>WideLife</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%234f46e5'/%3E%3Cpath d='M16 8l3 6 6 3-6 3-3 6-3-6-6-3 6-3z' fill='white'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">✧</span>
+        <div>
+          <h1 class="brand-name">WideLife</h1>
+          <p class="brand-sub">Your calm life map</p>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Views">
+        <a href="#/" id="tab-map" class="tab" role="tab" aria-selected="true">Map</a>
+        <a href="#/list" id="tab-list" class="tab" role="tab" aria-selected="false">List</a>
+      </nav>
+      <button id="add-goal-btn" class="btn btn-primary" type="button">+ Add Goal</button>
+    </div>
+  </header>
+
+  <div id="error-banner" class="error-banner" role="alert" hidden></div>
+
+  <main id="main" class="main">
+    <section id="view-map" class="view" aria-label="Future map">
+      <div class="map-head">
+        <div>
+          <h2>Your future map</h2>
+          <p class="muted">Each path is a big direction growing out from you.</p>
+        </div>
+        <div class="map-legend muted" id="map-count"></div>
+      </div>
+      <div id="map-empty" class="empty" hidden>
+        <div class="empty-icon" aria-hidden="true">🧭</div>
+        <h3>No directions yet</h3>
+        <p>Add your first big life goal — a direction you want to grow toward.</p>
+        <button class="btn btn-primary" type="button" data-action="open-add">Add your first goal</button>
+      </div>
+      <div id="map-wrap" class="map-wrap">
+        <svg id="map-svg" role="img" aria-label="Future map graph"></svg>
+        <div id="map-nodes" class="map-nodes"></div>
+      </div>
+      <div id="map-compact" class="map-compact"></div>
+    </section>
+
+    <section id="view-list" class="view" aria-label="Goals list" hidden>
+      <div class="list-head">
+        <div>
+          <h2>All directions</h2>
+          <p class="muted" id="list-count"></p>
+        </div>
+      </div>
+      <div id="list-empty" class="empty" hidden>
+        <div class="empty-icon" aria-hidden="true">🌱</div>
+        <h3>Nothing here yet</h3>
+        <p>Create a big goal, then break it into small calm steps.</p>
+        <button class="btn btn-primary" type="button" data-action="open-add">Create a goal</button>
+      </div>
+      <div id="goal-grid" class="grid"></div>
+    </section>
+  </main>
+
+  <!-- Add / Edit goal dialog -->
+  <div id="goal-modal-backdrop" class="backdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="goal-modal-title">
+      <div class="sheet-head">
+        <h3 id="goal-modal-title">New goal</h3>
+        <button class="icon-btn" type="button" data-action="close-goal-modal" aria-label="Close dialog">✕</button>
+      </div>
+      <form id="goal-form" novalidate>
+        <input type="hidden" id="goal-id" />
+        <div class="field">
+          <label for="goal-title">Title</label>
+          <input id="goal-title" name="title" type="text" maxlength="200" required placeholder="e.g. Publish a paper" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="goal-why">Why does this matter? <span class="muted">(vision)</span></label>
+          <textarea id="goal-why" name="why" rows="2" maxlength="2000" placeholder="What future does this open?"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="goal-status">Status</label>
+            <select id="goal-status" name="status">
+              <option value="idea">Idea</option>
+              <option value="active" selected>Active</option>
+              <option value="paused">Paused</option>
+              <option value="done">Done</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="goal-priority">Priority</label>
+            <select id="goal-priority" name="priority">
+              <option value="1">1 · Low</option>
+              <option value="2">2</option>
+              <option value="3" selected>3 · Medium</option>
+              <option value="4">4</option>
+              <option value="5">5 · High</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="goal-horizon">Horizon</label>
+            <select id="goal-horizon" name="horizon">
+              <option value="1 month">1 month</option>
+              <option value="3 months">3 months</option>
+              <option value="6 months">6 months</option>
+              <option value="1 year" selected>1 year</option>
+              <option value="5 years">5 years</option>
+              <option value="life">Life</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="goal-due">Due date <span class="muted">(optional)</span></label>
+            <input id="goal-due" name="due_date" type="date" />
+          </div>
+        </div>
+        <div class="field">
+          <span class="label" id="color-label">Color</span>
+          <div class="swatches" role="radiogroup" aria-labelledby="color-label" id="goal-colors"></div>
+        </div>
+        <p class="form-error" id="goal-form-error" role="alert" hidden></p>
+        <div class="sheet-actions">
+          <button type="button" class="btn btn-ghost" data-action="close-goal-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save goal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Goal detail panel -->
+  <div id="detail-backdrop" class="backdrop" hidden>
+    <aside class="sheet detail-sheet" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+      <div class="sheet-head">
+        <h3 id="detail-title">Goal</h3>
+        <button class="icon-btn" type="button" data-action="close-detail" aria-label="Close goal details">✕</button>
+      </div>
+      <div id="detail-body"></div>
+    </aside>
+  </div>
+
+  <!-- Confirm dialog -->
+  <div id="confirm-backdrop" class="backdrop" hidden>
+    <div class="sheet confirm-sheet" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+      <h3 id="confirm-title">Are you sure?</h3>
+      <p id="confirm-desc" class="muted"></p>
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-ghost" data-action="confirm-no">Cancel</button>
+        <button type="button" class="btn btn-danger" data-action="confirm-yes">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

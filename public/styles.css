@@ -301,7 +301,11 @@ body[data-first="1"] .goal-path {
     box-shadow var(--dur-med) var(--ease-out),
     border-color var(--dur-med) ease;
 }
-.goal-node:hover { transform: translateY(calc(-50% - 3px)); box-shadow: var(--shadow-lg); }
+.goal-node:hover {
+  transform: translateY(calc(-50% - 3px)); box-shadow: var(--shadow-lg);
+  border-color: var(--border-strong);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+}
 .goal-node:active { transform: translateY(-50%) scale(0.995); }
 .goal-node.selected {
   border-color: var(--accent);
@@ -373,6 +377,7 @@ body[data-first="1"] .goal-path {
 .card:hover {
   transform: translateY(-2px); box-shadow: var(--shadow-md);
   border-color: var(--border-strong);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
 }
 body[data-first="1"] .grid .card { animation: fade-up 400ms var(--ease-out) both; }
 body[data-first="1"] .grid .card:nth-child(2) { animation-delay: 40ms; }

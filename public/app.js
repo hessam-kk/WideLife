@@ -8,6 +8,8 @@
 
   let state = { goals: [] };
   let currentUser = null;
+  let lastFocus = null;
+  let openDetailId = null;
   let selectedColor = PRESET_COLORS[0];
   let confirmResolve = null;
 
@@ -89,7 +91,15 @@
     return data;
   }
 
+  function restoreFocus() {
+    if (lastFocus && document.contains(lastFocus) && typeof lastFocus.focus === 'function') {
+      lastFocus.focus({ preventScroll: true });
+    }
+    lastFocus = null;
+  }
+
   async function reload() {
+    document.body.dataset.loading = '1';
     try {
       showError('');
       const data = await api('/api/state');
@@ -103,6 +113,8 @@
         return;
       }
       showError('Could not load your life map. Is the Worker running? (' + e.message + ')');
+    } finally {
+      delete document.body.dataset.loading;
     }
   }
 
@@ -166,11 +178,12 @@
     renderMap();
     renderList();
 
-    // Detail dialog driven by hash
+    // Detail dialog driven by hash (open once per goal; re-renders must not steal focus)
     if (route.view === 'goal') {
       const g = getGoal(route.id);
-      if (g) openDetail(g.id, true);
-      else { closeDetail(true); }
+      if (g) {
+        if (els.detailBackdrop.hidden || openDetailId !== g.id) openDetail(g.id, true);
+      } else { closeDetail(true); }
     } else {
       closeDetail(true);
     }
@@ -199,12 +212,12 @@
       b.style.setProperty('--goal-color', g.color);
       b.dataset.goalId = g.id;
       b.innerHTML =
-        '<h4>' + esc(g.title) + '</h4>' +
+        '<div class="node-top"><span class="color-chip" aria-hidden="true"></span><h4>' + esc(g.title) + '</h4></div>' +
         '<div class="meta"><span class="pill"><span class="dot"></span>' + g.progress + '%</span>' +
         '<span class="pill">' + g.subtasks_done + '/' + g.subtasks_total + ' steps</span>' +
         (g.due_date ? '<span class="pill">📅 ' + esc(g.due_date) + '</span>' : '') +
         '<span class="pill">' + esc(priorityLabel(g.priority)) + '</span></div>' +
-        '<div class="progress-track"><div class="progress-fill" style="width:' + g.progress + '%"></div></div>';
+        '<div class="progress-track" role="progressbar" aria-valuenow="' + g.progress + '" aria-valuemin="0" aria-valuemax="100" aria-label="Progress for ' + esc(g.title) + '"><div class="progress-fill" style="--p:' + (g.progress / 100) + '"></div></div>';
       b.addEventListener('click', () => { location.hash = '#/goal/' + g.id; });
       els.mapCompact.appendChild(b);
     }
@@ -239,12 +252,12 @@
       node.dataset.goalId = g.id;
       node.setAttribute('aria-label', g.title + ', ' + g.progress + ' percent, ' + g.subtasks_done + ' of ' + g.subtasks_total + ' steps done');
       node.innerHTML =
-        '<h4>' + esc(g.title) + '</h4>' +
+        '<div class="node-top"><span class="color-chip" aria-hidden="true"></span><h4>' + esc(g.title) + '</h4></div>' +
         '<div class="meta"><span class="pill"><span class="dot"></span>' + g.progress + '%</span>' +
         '<span class="pill">' + g.subtasks_done + '/' + g.subtasks_total + '</span>' +
         (g.due_date ? '<span class="pill">' + esc(g.due_date) + '</span>' : '') +
         '<span class="pill">' + esc(g.horizon) + '</span></div>' +
-        '<div class="progress-track"><div class="progress-fill" style="width:' + g.progress + '%"></div></div>';
+        '<div class="progress-track" role="progressbar" aria-valuenow="' + g.progress + '" aria-valuemin="0" aria-valuemax="100" aria-label="Progress for ' + esc(g.title) + '"><div class="progress-fill" style="--p:' + (g.progress / 100) + '"></div></div>';
       node.addEventListener('click', () => { location.hash = '#/goal/' + g.id; });
       els.mapNodes.appendChild(node);
 
@@ -290,7 +303,7 @@
       card.className = 'card';
       card.style.setProperty('--goal-color', g.color);
       card.innerHTML =
-        '<h3>' + esc(g.title) + '</h3>' +
+        '<div class="card-top"><span class="color-chip" aria-hidden="true"></span><h3>' + esc(g.title) + '</h3></div>' +
         (g.why ? '<p class="why">' + esc(g.why) + '</p>' : '') +
         '<div class="card-meta">' +
           '<span class="badge status-' + esc(g.status) + '">' + esc(g.status) + '</span>' +
@@ -298,8 +311,8 @@
           '<span class="badge">' + esc(g.horizon) + '</span>' +
           (g.due_date ? '<span class="badge">📅 ' + esc(g.due_date) + '</span>' : '') +
         '</div>' +
-        '<div><div class="meta muted" style="font-size:13px">' + g.progress + '% · ' + g.subtasks_done + '/' + g.subtasks_total + ' steps</div>' +
-        '<div class="progress-track"><div class="progress-fill" style="width:' + g.progress + '%"></div></div></div>' +
+        '<div><div class="card-progress">' + g.progress + '% · ' + g.subtasks_done + '/' + g.subtasks_total + ' steps</div>' +
+        '<div class="progress-track" role="progressbar" aria-valuenow="' + g.progress + '" aria-valuemin="0" aria-valuemax="100" aria-label="Progress for ' + esc(g.title) + '"><div class="progress-fill" style="--p:' + (g.progress / 100) + '"></div></div></div>' +
         '<div class="card-actions">' +
           '<button type="button" class="btn btn-small" data-act="open">Open</button>' +
           '<button type="button" class="btn btn-small" data-act="edit">Edit</button>' +
@@ -335,6 +348,7 @@
   }
 
   function openGoalModal(goal) {
+    lastFocus = document.activeElement;
     els.goalForm.reset();
     els.goalFormError.hidden = true;
     $('#goal-id').value = goal ? goal.id : '';
@@ -355,7 +369,7 @@
     setTimeout(() => $('#goal-title').focus(), 30);
   }
 
-  function closeGoalModal() { els.goalModal.hidden = true; }
+  function closeGoalModal() { els.goalModal.hidden = true; restoreFocus(); }
 
   els.goalForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -391,14 +405,22 @@
   function openDetail(id, fromHash) {
     const g = getGoal(id);
     if (!g) return;
+    if (els.detailBackdrop.hidden) lastFocus = document.activeElement;
+    openDetailId = g.id;
     renderDetail(g);
     els.detailBackdrop.hidden = false;
     if (!fromHash) { /* hash already set by caller */ }
+    const closeBtn = els.detailBackdrop.querySelector('[data-action="close-detail"]');
+    if (closeBtn) closeBtn.focus({ preventScroll: true });
   }
 
   function closeDetail(silent) {
     els.detailBackdrop.hidden = true;
-    if (!silent && currentRoute().view === 'goal') location.hash = '#/';
+    openDetailId = null;
+    if (!silent) {
+      if (currentRoute().view === 'goal') location.hash = '#/';
+      restoreFocus();
+    }
   }
 
   function renderDetail(g) {
@@ -410,7 +432,7 @@
         '<span class="badge">' + g.progress + '% complete</span>' +
         '<span class="badge">' + g.subtasks_done + '/' + g.subtasks_total + ' steps</span>' +
       '</div>' +
-      '<div class="progress-track"><div class="progress-fill" style="width:' + g.progress + '%;background:' + esc(g.color) + '"></div></div>' +
+      '<div class="progress-track" role="progressbar" aria-valuenow="' + g.progress + '" aria-valuemin="0" aria-valuemax="100" aria-label="Overall progress"><div class="progress-fill" style="--p:' + (g.progress / 100) + ';background:' + esc(g.color) + '"></div></div>' +
       '<div class="detail-grid">' +
         '<div class="field"><label for="d-title">Title</label><input id="d-title" value="' + esc(g.title) + '" maxlength="200" /></div>' +
         '<div class="field"><label for="d-due">Due date</label><input id="d-due" type="date" value="' + esc(g.due_date || '') + '" /></div>' +
@@ -529,14 +551,18 @@
 
   /* ---------- confirm dialog ---------- */
   function confirmDialog(title, desc) {
+    lastFocus = document.activeElement;
     $('#confirm-title').textContent = title;
     els.confirmDesc.textContent = desc || '';
     els.confirmBackdrop.hidden = false;
+    const cancelBtn = els.confirmBackdrop.querySelector('[data-action="confirm-no"]');
+    if (cancelBtn) cancelBtn.focus({ preventScroll: true });
     return new Promise((resolve) => { confirmResolve = resolve; });
   }
   function resolveConfirm(v) {
     els.confirmBackdrop.hidden = true;
     if (confirmResolve) { confirmResolve(v); confirmResolve = null; }
+    restoreFocus();
   }
 
   /* ---------- global events ---------- */

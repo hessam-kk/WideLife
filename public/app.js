@@ -7,6 +7,7 @@
   const HORIZONS = ['1 month', '3 months', '6 months', '1 year', '5 years', 'life'];
 
   let state = { goals: [] };
+  let stateLoaded = false;
   let currentUser = null;
   let lastFocus = null;
   let openDetailId = null;
@@ -73,6 +74,16 @@
     return d;
   }
 
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function svgEl(tag) { return document.createElementNS(SVG_NS, tag); }
+
+  function hexA(hex, a) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return hex;
+    const n = parseInt(m[1], 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
   function priorityLabel(p) {
     if (p >= 5) return '★★★ High';
     if (p === 4) return '★★ Med-high';
@@ -104,7 +115,9 @@
       showError('');
       const data = await api('/api/state');
       state = data;
+      stateLoaded = true;
       render();
+      delete document.body.dataset.first;
     } catch (e) {
       if (/401|Not logged in/i.test(e.message)) {
         currentUser = null;
@@ -119,6 +132,7 @@
   }
 
   async function boot() {
+    document.body.dataset.first = '1';
     try {
       const me = await api('/api/auth/me');
       currentUser = me.user;
@@ -132,6 +146,7 @@
     } else {
       if (currentRoute().view !== 'auth') location.hash = '#/login';
       render();
+      delete document.body.dataset.first;
     }
   }
 
@@ -196,13 +211,40 @@
   function renderMap() {
     const goals = state.goals.filter((g) => g.status !== 'archived');
     els.mapCount.textContent = goals.length ? goals.length + ' direction' + (goals.length === 1 ? '' : 's') : '';
-    const empty = goals.length === 0;
-    els.mapEmpty.hidden = !empty;
-    els.mapWrap.style.display = empty ? 'none' : '';
     els.mapCompact.innerHTML = '';
     els.mapNodes.innerHTML = '';
     els.mapSvg.innerHTML = '';
-    if (empty) { els.listEmpty.hidden = state.goals.length !== 0; return; }
+    els.mapWrap.classList.remove('is-loading');
+
+    // Skeleton ghosts while the first load is in flight (no empty-state flash).
+    if (!stateLoaded) {
+      els.mapEmpty.hidden = true;
+      els.mapWrap.style.display = '';
+      els.mapWrap.classList.add('is-loading');
+      els.mapWrap.style.height = '420px';
+      els.mapSvg.setAttribute('viewBox', '0 0 1000 420');
+      const meGhost = document.createElement('div');
+      meGhost.className = 'me-node skeleton';
+      meGhost.style.left = '11%';
+      meGhost.style.top = '50%';
+      meGhost.setAttribute('aria-hidden', 'true');
+      els.mapNodes.appendChild(meGhost);
+      [90, 210, 330].forEach((gy) => {
+        const ghost = document.createElement('div');
+        ghost.className = 'goal-node skeleton';
+        ghost.style.left = '42%';
+        ghost.style.top = gy + 'px';
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.innerHTML = '<div class="sk-line" style="width:65%"></div><div class="sk-line" style="width:40%"></div><div class="sk-block" style="height:8px"></div>';
+        els.mapNodes.appendChild(ghost);
+      });
+      return;
+    }
+
+    const empty = goals.length === 0;
+    els.mapEmpty.hidden = !empty;
+    els.mapWrap.style.display = empty ? 'none' : '';
+    if (empty) { return; }
 
     // Compact mobile list (CSS shows it under 720px)
     for (const g of goals) {
@@ -211,6 +253,7 @@
       b.className = 'goal-node';
       b.style.setProperty('--goal-color', g.color);
       b.dataset.goalId = g.id;
+      if (openDetailId === g.id) b.classList.add('selected');
       b.innerHTML =
         '<div class="node-top"><span class="color-chip" aria-hidden="true"></span><h4>' + esc(g.title) + '</h4></div>' +
         '<div class="meta"><span class="pill"><span class="dot"></span>' + g.progress + '%</span>' +
@@ -250,27 +293,48 @@
       node.style.left = '42%';
       node.style.top = y + 'px';
       node.dataset.goalId = g.id;
+      if (openDetailId === g.id) node.classList.add('selected');
       node.setAttribute('aria-label', g.title + ', ' + g.progress + ' percent, ' + g.subtasks_done + ' of ' + g.subtasks_total + ' steps done');
+      const ringOff = (113.1 * (1 - g.progress / 100)).toFixed(1);
       node.innerHTML =
         '<div class="node-top"><span class="color-chip" aria-hidden="true"></span><h4>' + esc(g.title) + '</h4></div>' +
-        '<div class="meta"><span class="pill"><span class="dot"></span>' + g.progress + '%</span>' +
-        '<span class="pill">' + g.subtasks_done + '/' + g.subtasks_total + '</span>' +
+        '<div class="node-foot"><div class="meta">' +
+        '<span class="pill">' + g.subtasks_done + '/' + g.subtasks_total + ' steps</span>' +
         (g.due_date ? '<span class="pill">' + esc(g.due_date) + '</span>' : '') +
         '<span class="pill">' + esc(g.horizon) + '</span></div>' +
-        '<div class="progress-track" role="progressbar" aria-valuenow="' + g.progress + '" aria-valuemin="0" aria-valuemax="100" aria-label="Progress for ' + esc(g.title) + '"><div class="progress-fill" style="--p:' + (g.progress / 100) + '"></div></div>';
+        '<span class="ring-wrap"><svg class="progress-ring" width="46" height="46" viewBox="0 0 44 44" role="img" aria-label="Progress for ' + esc(g.title) + ': ' + g.progress + ' percent">' +
+        '<circle class="ring-bg" cx="22" cy="22" r="18"></circle>' +
+        '<circle class="ring-val" cx="22" cy="22" r="18" stroke-dasharray="113.1" stroke-dashoffset="' + ringOff + '" style="stroke:' + esc(g.color) + '"></circle>' +
+        '</svg><span class="ring-label">' + g.progress + '%</span></span></div>';
       node.addEventListener('click', () => { location.hash = '#/goal/' + g.id; });
       els.mapNodes.appendChild(node);
 
-      // Curve from Me to node (SVG coords: map x 0-1000)
+      // Curve from Me to node: soft per-goal gradient, draws itself in on first load
       const x2 = 400, y2 = y;
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const gradId = 'pg-' + g.id;
+      const defs = svgEl('defs');
+      const grad = svgEl('linearGradient');
+      grad.setAttribute('id', gradId);
+      grad.setAttribute('x1', '0');
+      grad.setAttribute('y1', '0');
+      grad.setAttribute('x2', '1');
+      grad.setAttribute('y2', '0');
+      const stopA = svgEl('stop');
+      stopA.setAttribute('offset', '0%');
+      stopA.setAttribute('stop-color', hexA(g.color, 0.08));
+      const stopB = svgEl('stop');
+      stopB.setAttribute('offset', '100%');
+      stopB.setAttribute('stop-color', hexA(g.color, 0.75));
+      grad.append(stopA, stopB);
+      defs.appendChild(grad);
+      els.mapSvg.appendChild(defs);
+
+      const path = svgEl('path');
       const d = 'M ' + (meX + 45) + ' ' + meY + ' C 250 ' + meY + ', 260 ' + y2 + ', ' + x2 + ' ' + y2;
       path.setAttribute('d', d);
-      path.setAttribute('fill', 'none');
-      path.setAttribute('stroke', g.color);
-      path.setAttribute('stroke-width', '3');
-      path.setAttribute('stroke-linecap', 'round');
-      path.setAttribute('opacity', '0.55');
+      path.setAttribute('class', 'goal-path');
+      path.setAttribute('pathLength', '1');
+      path.setAttribute('stroke', 'url(#' + gradId + ')');
       els.mapSvg.appendChild(path);
 
       const end = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -294,6 +358,20 @@
 
   /* ---------- list view ---------- */
   function renderList() {
+    // Skeleton cards while the first load is in flight (never on later refreshes).
+    if (!stateLoaded) {
+      els.listCount.textContent = 'Loading your directions…';
+      els.listEmpty.hidden = true;
+      els.grid.innerHTML = '';
+      for (let i = 0; i < 3; i++) {
+        const sk = document.createElement('div');
+        sk.className = 'card sk-card skeleton';
+        sk.setAttribute('aria-hidden', 'true');
+        sk.innerHTML = '<div class="sk-line" style="width:55%"></div><div class="sk-line" style="width:90%"></div><div class="sk-line" style="width:70%"></div><div class="sk-block"></div>';
+        els.grid.appendChild(sk);
+      }
+      return;
+    }
     const goals = state.goals;
     els.listCount.textContent = goals.length ? goals.length + ' big direction' + (goals.length === 1 ? '' : 's') : 'A calm overview of everything that matters.';
     els.listEmpty.hidden = goals.length !== 0;
@@ -408,6 +486,7 @@
     if (els.detailBackdrop.hidden) lastFocus = document.activeElement;
     openDetailId = g.id;
     renderDetail(g);
+    renderMap();
     els.detailBackdrop.hidden = false;
     if (!fromHash) { /* hash already set by caller */ }
     const closeBtn = els.detailBackdrop.querySelector('[data-action="close-detail"]');

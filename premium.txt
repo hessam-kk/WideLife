@@ -1,0 +1,1547 @@
+Premium usually comes from **restraint + spacing + typography + subtle depth + motion + polished states**. Since the app already works, do a “premium polish pass” instead of rebuilding it.
+
+Below is a practical plan, plus a prompt you can give to an AI coder to make it look premium.
+
+---
+
+## 1. The premium design formula
+
+Make the app feel like a calm, high-end life planning tool:
+
+- **Clean layout**
+  - More whitespace.
+  - Less visual noise.
+  - Fewer colors.
+  - Clear hierarchy.
+
+- **Better typography**
+  - One good font family.
+  - Strong heading sizes.
+  - Muted secondary text.
+  - Consistent line height.
+
+- **Soft depth**
+  - Very light borders.
+  - Soft shadows.
+  - Slight glass/blur effect.
+  - Rounded corners.
+
+- **Smooth micro-interactions**
+  - Hover lift.
+  - Button press effect.
+  - Fade/slide transitions.
+  - Progress animation.
+
+- **Polished empty/loading/error states**
+  - Skeleton loaders.
+  - Beautiful empty states.
+  - Friendly messages.
+  - No ugly browser alerts.
+
+---
+
+# 2. Visual direction for “Life Compass”
+
+I would go for:
+
+> **Calm premium future planner**  
+> Soft light background, floating cards, subtle gradients, smooth graph lines, glassy panels, elegant progress rings.
+
+Not too corporate. Not too playful. More like:
+
+- Apple Health
+- Linear
+- Notion
+- Raycast
+- Arc browser
+- Stripe dashboard
+
+But adapted for personal life goals.
+
+---
+
+# 3. Use a premium color system
+
+## Light theme
+
+Use this as your base:
+
+```css
+:root {
+  --bg: #f6f7fb;
+  --surface: rgba(255, 255, 255, 0.82);
+  --surface-solid: #ffffff;
+  --surface-hover: rgba(255, 255, 255, 0.94);
+
+  --text: #101828;
+  --text-secondary: #475467;
+  --text-muted: #98a2b3;
+
+  --border: rgba(16, 24, 40, 0.08);
+  --border-strong: rgba(16, 24, 40, 0.12);
+
+  --accent: #5b5bd6;
+  --accent-strong: #4f46e5;
+  --accent-soft: rgba(91, 91, 214, 0.12);
+
+  --success: #12b76a;
+  --success-soft: rgba(18, 183, 106, 0.12);
+
+  --warning: #f79009;
+  --warning-soft: rgba(247, 144, 9, 0.12);
+
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.12);
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-sm: 0 2px 8px rgba(16, 24, 40, 0.06);
+  --shadow-md: 0 8px 24px rgba(16, 24, 40, 0.08);
+  --shadow-lg: 0 16px 48px rgba(16, 24, 40, 0.12);
+
+  --transition-fast: 150ms ease;
+  --transition-normal: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+```
+
+## Background
+
+Do not use flat white only. Use a very subtle layered background:
+
+```css
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(circle at top left, rgba(91, 91, 214, 0.08), transparent 30%),
+    radial-gradient(circle at top right, rgba(14, 165, 233, 0.06), transparent 28%),
+    radial-gradient(circle at bottom left, rgba(18, 183, 106, 0.05), transparent 25%);
+  background-attachment: fixed;
+}
+```
+
+This gives a premium soft glow without looking loud.
+
+---
+
+# 4. Typography upgrade
+
+Use one clean font.
+
+Best free options:
+
+- **Inter**
+- **Manrope**
+- **Plus Jakarta Sans**
+- **Geist**, if available
+- **Outfit**, if you want a slightly more rounded future feel
+
+My recommendation:
+
+```css
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+```
+
+If you want it to feel more premium:
+
+- Headings: `font-weight: 700`
+- Subheadings: `font-weight: 600`
+- Body: `font-weight: 400` or `500`
+- Small labels: `font-weight: 600`, uppercase, letter-spacing
+
+Example:
+
+```css
+h1, h2, h3 {
+  letter-spacing: -0.03em;
+}
+
+h1 {
+  font-size: 32px;
+  line-height: 1.1;
+  font-weight: 700;
+}
+
+h2 {
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.text-sm {
+  font-size: 14px;
+}
+
+.text-xs {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+```
+
+For metadata like priority, due date, horizon, use muted text:
+
+```css
+.metadata {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+```
+
+---
+
+# 5. Spacing is the biggest premium trick
+
+Premium UI usually has more space than you think it needs.
+
+Use an 8px spacing system:
+
+- Tiny gap: `4px`
+- Small gap: `8px`
+- Normal gap: `12px`
+- Medium gap: `16px`
+- Large gap: `24px`
+- Section gap: `32px` or `48px`
+
+Cards should feel airy:
+
+```css
+.card {
+  padding: 20px;
+  border-radius: 20px;
+}
+
+.card-lg {
+  padding: 24px;
+  border-radius: 24px;
+}
+```
+
+Do not stretch the app too wide on desktop.
+
+```css
+.app-shell {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+```
+
+On large screens, maybe use:
+
+```css
+@media (min-width: 1280px) {
+  .app-shell {
+    max-width: 1320px;
+  }
+}
+```
+
+---
+
+# 6. Make cards look premium
+
+Use this card style:
+
+```css
+.card {
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--transition-normal),
+    box-shadow var(--transition-normal),
+    border-color var(--transition-normal),
+    background var(--transition-normal);
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+```
+
+For goal cards:
+
+```css
+.goal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  cursor: pointer;
+}
+
+.goal-card:active {
+  transform: translateY(0) scale(0.995);
+}
+```
+
+Add a subtle colored dot or left accent based on goal color.
+
+Example:
+
+```css
+.goal-color-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.35);
+}
+```
+
+---
+
+# 7. Premium buttons
+
+Buttons should feel soft, tactile, and consistent.
+
+## Primary button
+
+```css
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 14px;
+  border: none;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background var(--transition-fast),
+    opacity var(--transition-fast);
+  user-select: none;
+}
+
+.btn:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+.btn-primary {
+  color: white;
+  background: linear-gradient(180deg, #6d6ae8, #4f46e5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 8px 20px rgba(79, 70, 229, 0.24);
+}
+
+.btn-primary:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 10px 26px rgba(79, 70, 229, 0.30);
+}
+```
+
+## Secondary button
+
+```css
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid var(--border);
+  color: var(--text);
+  box-shadow: var(--shadow-xs);
+}
+
+.btn-secondary:hover {
+  background: white;
+  border-color: var(--border-strong);
+}
+```
+
+## Ghost/icon button
+
+```css
+.btn-ghost {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.btn-ghost:hover {
+  background: rgba(16, 24, 40, 0.06);
+  color: var(--text);
+}
+```
+
+Important:
+
+- Do not use too many button styles.
+- Keep one primary action per screen.
+- Make buttons at least `44px` tall for mobile.
+
+---
+
+# 8. Make inputs premium
+
+Inputs should feel soft and modern.
+
+```css
+.input,
+.select,
+.textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--text);
+  font-size: 15px;
+  outline: none;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+  background: white;
+}
+```
+
+Labels:
+
+```css
+.label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+```
+
+Do not use tiny inputs. Premium forms feel spacious.
+
+---
+
+# 9. Premium status badges
+
+Avoid bright solid badges. Use soft badges.
+
+```css
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.badge-active {
+  color: #067647;
+  background: var(--success-soft);
+}
+
+.badge-idea {
+  color: #363f72;
+  background: var(--accent-soft);
+}
+
+.badge-paused {
+  color: #b54708;
+  background: var(--warning-soft);
+}
+
+.badge-done {
+  color: #067647;
+  background: var(--success-soft);
+}
+
+.badge-archived {
+  color: var(--text-muted);
+  background: rgba(16, 24, 40, 0.06);
+}
+```
+
+---
+
+# 10. Premium progress bars and rings
+
+## Progress bar
+
+```css
+.progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(16, 24, 40, 0.08);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6d6ae8, #4f46e5);
+  transition: width 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+```
+
+## Progress ring
+
+For goal nodes on the map, progress rings look much more premium than simple bars.
+
+Simple SVG structure:
+
+```html
+<svg class="progress-ring" width="44" height="44" viewBox="0 0 44 44">
+  <circle
+    class="progress-ring-bg"
+    cx="22"
+    cy="22"
+    r="18"
+  />
+  <circle
+    class="progress-ring-value"
+    cx="22"
+    cy="22"
+    r="18"
+    stroke-dasharray="113"
+    stroke-dashoffset="45"
+  />
+</svg>
+```
+
+CSS:
+
+```css
+.progress-ring-bg {
+  fill: none;
+  stroke: rgba(16, 24, 40, 0.08);
+  stroke-width: 4;
+}
+
+.progress-ring-value {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  transition: stroke-dashoffset 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+```
+
+For each goal color, set the ring stroke dynamically.
+
+---
+
+# 11. Make the Map View feel premium
+
+This is the most important screen.
+
+## Map layout rules
+
+Desktop:
+
+- “Me” node on left or center-left.
+- Goals branch to the right.
+- Curved SVG paths.
+- Goal nodes should feel like floating cards or pills.
+- Do not clutter the graph.
+- Keep subtasks hidden until the user opens a goal.
+
+Mobile:
+
+- Use a simplified vertical path or card list.
+- Do not force a complex graph on small screens.
+- Make nodes large and tappable.
+
+---
+
+## “Me” node
+
+Make the “Me” node feel important.
+
+```css
+.me-node {
+  width: 84px;
+  height: 84px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #ffffff, #f1f3ff);
+  border: 1px solid rgba(91, 91, 214, 0.18);
+  box-shadow:
+    0 0 0 8px rgba(91, 91, 214, 0.08),
+    0 16px 40px rgba(79, 70, 229, 0.18);
+  font-weight: 700;
+  color: var(--text);
+}
+```
+
+Optional subtle pulse:
+
+```css
+@keyframes mePulse {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(91, 91, 214, 0.16),
+      0 16px 40px rgba(79, 70, 229, 0.18);
+  }
+  50% {
+    box-shadow:
+      0 0 0 14px rgba(91, 91, 214, 0),
+      0 16px 40px rgba(79, 70, 229, 0.18);
+  }
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(91, 91, 214, 0),
+      0 16px 40px rgba(79, 70, 229, 0.18);
+  }
+}
+
+.me-node {
+  animation: mePulse 4s ease-in-out infinite;
+}
+```
+
+Disable animation if the user prefers reduced motion:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  .me-node {
+    animation: none;
+  }
+}
+```
+
+---
+
+## Graph paths
+
+Use soft gradient lines.
+
+SVG defs:
+
+```html
+<svg>
+  <defs>
+    <linearGradient id="pathGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="rgba(91, 91, 214, 0.15)" />
+      <stop offset="100%" stop-color="rgba(91, 91, 214, 0.7)" />
+    </linearGradient>
+  </defs>
+</svg>
+```
+
+Path style:
+
+```css
+.goal-path {
+  fill: none;
+  stroke: url(#pathGradient);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+```
+
+For premium line drawing animation:
+
+```css
+.goal-path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: drawPath 900ms ease forwards;
+}
+
+@keyframes drawPath {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+```
+
+If you set `pathLength="1"` on each SVG path, the animation becomes easy.
+
+```html
+<path pathLength="1" class="goal-path" d="..." />
+```
+
+---
+
+## Goal nodes on the map
+
+Make them look like floating glass pills/cards.
+
+```css
+.map-goal-node {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  transition:
+    transform var(--transition-normal),
+    box-shadow var(--transition-normal),
+    border-color var(--transition-normal);
+}
+
+.map-goal-node:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+}
+
+.map-goal-node.selected {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 4px var(--accent-soft),
+    var(--shadow-lg);
+}
+```
+
+Inside the node:
+
+- Small color dot
+- Goal title
+- Progress ring
+- Subtask count
+- Optional due date
+
+Example structure:
+
+```html
+<button class="map-goal-node">
+  <span class="goal-color-dot" style="background: #10b981;"></span>
+  <span class="map-goal-title">Publish a paper</span>
+  <span class="map-goal-meta">3/6</span>
+  <svg class="progress-ring">...</svg>
+</button>
+```
+
+---
+
+# 12. Premium goal detail panel
+
+Use a right-side panel on desktop and bottom sheet on mobile.
+
+## Desktop panel
+
+```css
+.detail-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: min(480px, 100vw);
+  height: 100dvh;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(24px);
+  border-left: 1px solid var(--border);
+  box-shadow: -24px 0 60px rgba(16, 24, 40, 0.12);
+  padding: 24px;
+  overflow-y: auto;
+  z-index: 50;
+}
+```
+
+## Mobile bottom sheet
+
+```css
+@media (max-width: 768px) {
+  .detail-panel {
+    top: auto;
+    bottom: 0;
+    right: 0;
+    left: 0;
+    width: 100%;
+    height: auto;
+    max-height: 88dvh;
+    border-radius: 24px 24px 0 0;
+    border-left: none;
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -20px 60px rgba(16, 24, 40, 0.16);
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}
+```
+
+Add a small grabber on mobile:
+
+```css
+.sheet-grabber {
+  width: 48px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(16, 24, 40, 0.12);
+  margin: 0 auto 16px;
+}
+```
+
+---
+
+# 13. Subtasks should feel satisfying
+
+Premium subtasks need nice checkboxes and hover states.
+
+```css
+.subtask {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.72);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.subtask:hover {
+  background: white;
+  border-color: var(--border-strong);
+}
+
+.subtask-title {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.subtask.done .subtask-title {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: rgba(16, 24, 40, 0.25);
+}
+```
+
+Custom checkbox:
+
+```css
+.checkbox {
+  width: 22px;
+  height: 22px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(16, 24, 40, 0.18);
+  background: white;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.checkbox:hover {
+  border-color: var(--accent);
+}
+
+.checkbox.checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.checkbox.checked svg {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.checkbox svg {
+  width: 14px;
+  height: 14px;
+  color: white;
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity var(--transition-fast),
+    transform var(--transition-fast);
+}
+```
+
+Add a little pop when checked:
+
+```css
+.checkbox.checked {
+  animation: checkPop 180ms ease;
+}
+
+@keyframes checkPop {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+```
+
+---
+
+# 14. Add premium motion, but keep it subtle
+
+Use motion only for:
+
+- Opening panels
+- Hover lift
+- Progress changes
+- Map path drawing
+- Card entrance
+- Checkbox completion
+
+Do not overdo it.
+
+Useful transitions:
+
+```css
+transition: all 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+```
+
+Card entrance:
+
+```css
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.card-enter {
+  animation: fadeUp 400ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+```
+
+Stagger cards:
+
+```css
+.goal-card:nth-child(1) { animation-delay: 0ms; }
+.goal-card:nth-child(2) { animation-delay: 40ms; }
+.goal-card:nth-child(3) { animation-delay: 80ms; }
+.goal-card:nth-child(4) { animation-delay: 120ms; }
+```
+
+Always respect reduced motion:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+```
+
+---
+
+# 15. Empty states matter a lot
+
+A premium app should look good even with no data.
+
+Instead of:
+
+> No goals yet.
+
+Do:
+
+> Your future map is empty.  
+> Add your first big direction and start shaping what is next.
+
+Add a soft illustration or gradient icon.
+
+```css
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 16px;
+  padding: 48px 24px;
+  border-radius: 28px;
+  border: 1px dashed rgba(16, 24, 40, 0.12);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.empty-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 24px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, rgba(91,91,214,0.14), rgba(14,165,233,0.14));
+  color: var(--accent);
+}
+```
+
+---
+
+# 16. Loading skeletons
+
+Do not show blank white screens. Use skeletons.
+
+```css
+.skeleton {
+  border-radius: 16px;
+  background: linear-gradient(
+    90deg,
+    rgba(16, 24, 40, 0.06),
+    rgba(16, 24, 40, 0.10),
+    rgba(16, 24, 40, 0.06)
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+```
+
+Example:
+
+```html
+<div class="skeleton" style="height: 120px;"></div>
+```
+
+---
+
+# 17. Header and navigation
+
+Keep the header minimal.
+
+Desktop header:
+
+```html
+<header class="app-header">
+  <div class="brand">
+    <div class="brand-logo"></div>
+    <span>Life Compass</span>
+  </div>
+
+  <nav class="tabs">
+    <button class="tab active">Map</button>
+    <button class="tab">List</button>
+  </nav>
+
+  <button class="btn btn-primary">
+    Add Goal
+  </button>
+</header>
+```
+
+CSS:
+
+```css
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.brand-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #6d6ae8, #0ea5e9);
+  box-shadow: 0 8px 20px rgba(91, 91, 214, 0.24);
+}
+```
+
+Tabs:
+
+```css
+.tabs {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(16, 24, 40, 0.05);
+  border: 1px solid rgba(16, 24, 40, 0.04);
+}
+
+.tab {
+  border: none;
+  background: transparent;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab.active {
+  background: white;
+  color: var(--text);
+  box-shadow: var(--shadow-xs);
+}
+```
+
+On mobile, put tabs in a bottom navigation or keep them under the header.
+
+---
+
+# 18. Mobile polish checklist
+
+Premium mobile means:
+
+- Buttons at least `44px` tall.
+- Inputs at least `44px` tall.
+- No horizontal scroll unless intentional.
+- Bottom sheet instead of tiny modal.
+- Safe area padding for iPhone notch.
+- Font size at least `16px` on inputs to prevent zoom.
+- Sticky primary action if needed.
+- Cards full width.
+- Map simplified.
+
+Add safe area:
+
+```css
+body {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+```
+
+Mobile bottom sheet:
+
+```css
+.detail-panel {
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+```
+
+---
+
+# 19. Dark mode premium palette
+
+If you add dark mode, do not use pure black.
+
+Use:
+
+```css
+.dark {
+  --bg: #090b12;
+  --surface: rgba(17, 21, 32, 0.72);
+  --surface-solid: #10141f;
+  --surface-hover: rgba(24, 29, 44, 0.82);
+
+  --text: #f2f4f8;
+  --text-secondary: #b6becd;
+  --text-muted: #7b8494;
+
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+
+  --accent: #7c7cf0;
+  --accent-strong: #6d6ae8;
+  --accent-soft: rgba(124, 124, 240, 0.16);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.24);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.32);
+  --shadow-lg: 0 18px 60px rgba(0, 0, 0, 0.42);
+}
+```
+
+Dark background glow:
+
+```css
+.dark body {
+  background-image:
+    radial-gradient(circle at top left, rgba(124, 124, 240, 0.14), transparent 30%),
+    radial-gradient(circle at top right, rgba(14, 165, 233, 0.08), transparent 28%),
+    radial-gradient(circle at bottom left, rgba(18, 183, 106, 0.06), transparent 25%);
+}
+```
+
+---
+
+# 20. Common things that make apps look cheap
+
+Avoid these:
+
+- Too many colors.
+- Too many font sizes.
+- Default browser checkboxes.
+- Default browser scrollbars if obvious.
+- Harsh black borders.
+- Too small spacing.
+- Too much text.
+- Generic blue Bootstrap look.
+- Inconsistent border radius.
+- Inconsistent shadows.
+- No hover states.
+- No focus states.
+- No empty states.
+- Browser `alert()` / `confirm()`.
+- Cramped mobile layout.
+- Map nodes too small.
+- Progress bars that jump without animation.
+
+---
+
+# 21. Premium design pass prompt for your AI coder
+
+Paste this after the app is working.
+
+```text
+You are a senior product designer and frontend engineer.
+
+I already have a working app called “Life Compass”. It is a big-picture life planner where the user is represented as “Me”, and big life goals appear as future directions branching from the user.
+
+Your task is to do a premium visual polish pass.
+
+IMPORTANT:
+- Do not change the backend logic unless required for UI states.
+- Do not change the database schema.
+- Do not break existing functionality.
+- Focus on UI, CSS, layout, spacing, typography, motion, responsive behavior, and visual polish.
+- The final result should feel calm, modern, premium, and futuristic, like a mix of Linear, Notion, Apple Health, and Stripe dashboard.
+
+Apply the following design system:
+
+COLORS
+Use a soft premium light theme.
+
+Background: #f6f7fb
+Surface: rgba(255, 255, 255, 0.82)
+Surface hover: rgba(255, 255, 255, 0.94)
+Text: #101828
+Secondary text: #475467
+Muted text: #98a2b3
+Border: rgba(16, 24, 40, 0.08)
+Strong border: rgba(16, 24, 40, 0.12)
+
+Accent: #5b5bd6
+Accent strong: #4f46e5
+Accent soft: rgba(91, 91, 214, 0.12)
+
+Success: #12b76a
+Warning: #f79009
+Danger: #ef4444
+
+Add subtle background gradients using very low opacity purple/blue/green radial gradients. The background should not look noisy or saturated.
+
+TYPOGRAPHY
+Use Inter or Manrope.
+Use font smoothing.
+Use tight letter-spacing for headings.
+Use clear hierarchy:
+- App title: 28px to 32px, bold
+- Section title: 20px to 24px, semibold/bold
+- Card title: 16px to 18px, semibold
+- Body: 14px to 15px
+- Metadata: 12px to 13px, muted color
+
+SPACING
+Use an 8px spacing system.
+Increase whitespace.
+Cards should have at least 20px padding.
+Sections should have at least 24px to 32px spacing.
+The desktop app shell should have a max-width around 1200px to 1320px.
+
+RADIUS AND SHADOWS
+Use rounded corners:
+- Small elements: 10px to 12px
+- Cards: 18px to 22px
+- Modals/panels: 24px to 28px
+- Pills/badges: 999px
+
+Use soft shadows:
+- Small: 0 1px 2px rgba(16,24,40,0.04)
+- Medium: 0 8px 24px rgba(16,24,40,0.08)
+- Large: 0 16px 48px rgba(16,24,40,0.12)
+
+Avoid harsh borders. Use subtle borders with rgba.
+
+BUTTONS
+Create consistent button styles:
+- Primary: gradient purple/indigo, soft glow shadow, hover lift, active press
+- Secondary: white/soft surface, subtle border
+- Ghost: transparent, hover background
+- Icon buttons: circular or rounded square, hover background
+
+Buttons must be at least 44px tall for mobile.
+
+INPUTS
+Inputs should be 44px minimum height.
+Use 14px radius.
+Use subtle border.
+On focus, show a soft accent ring:
+box-shadow: 0 0 0 4px rgba(91,91,214,0.12)
+
+Do not use default ugly selects or inputs if they can be styled cleanly.
+
+CARDS
+Goal cards should feel premium:
+- soft glass-like background
+- subtle border
+- rounded 20px
+- soft shadow
+- hover lift
+- clean metadata
+- progress bar
+- color dot based on goal color
+- clear title hierarchy
+
+MAP VIEW
+Make the map view premium.
+
+Desktop:
+- Show “Me” as a strong central/left node.
+- Goals should branch outward as future directions.
+- Use smooth SVG bezier curves.
+- Use soft gradient strokes.
+- Add subtle line drawing animation on load.
+- Goal nodes should look like floating cards or pills.
+- Each goal node should show title, color, progress ring or progress bar, and subtask count.
+- Hover should lift the node.
+- Selected goal should have accent glow.
+- Keep the map uncluttered.
+- Do not show all subtasks on the map.
+
+Mobile:
+- Simplify the map.
+- If needed, show a vertical future path or clean goal cards.
+- Ensure touch targets are large.
+- Goal detail should open as a bottom sheet.
+
+GOAL DETAIL PANEL
+Desktop:
+Use a right side panel with glass blur.
+
+Mobile:
+Use a bottom sheet with:
+- rounded top corners
+- grabber handle
+- safe area padding
+- large tap targets
+- smooth open animation
+
+Inside the goal detail panel:
+- editable title
+- why/vision
+- status badge/select
+- priority
+- horizon
+- due date
+- color selector
+- progress
+- subtasks checklist
+- add subtask input
+- delete actions
+
+SUBTASKS
+Make subtasks satisfying:
+- custom checkbox
+- rounded checkbox
+- check animation
+- completed title muted with line-through
+- hover state
+- easy tap target
+- add subtask input should feel clean
+
+STATES
+Add premium states:
+- loading skeleton
+- empty state with icon and helpful copy
+- error state
+- success feedback/toast
+- disabled button state
+- focus-visible states
+
+Do not use browser alert(), confirm(), or prompt(). Use accessible modals, popovers, or inline confirmation.
+
+MOTION
+Use subtle motion:
+- 150ms to 250ms for hover
+- 250ms to 350ms for panels
+- 300ms to 500ms for progress changes
+- fade/slide card entrance
+- smooth bottom sheet transition
+- respect prefers-reduced-motion
+
+Do not over-animate.
+
+ACCESSIBILITY
+Ensure:
+- keyboard focus states
+- readable contrast
+- labels for inputs
+- buttons have accessible names
+- modal/bottom sheet can be closed with Escape
+- touch targets are large enough
+- reduced motion is respected
+
+RESPONSIVE
+Make the app excellent on:
+- desktop large
+- laptop
+- tablet
+- mobile
+
+On mobile:
+- no horizontal overflow
+- bottom sheet for details
+- tabs or navigation easy to reach
+- add goal button easy to reach
+- inputs should be 16px font-size to avoid zoom
+- use safe-area insets
+
+FINAL RESULT
+The app should now feel:
+- premium
+- calm
+- modern
+- motivating
+- clean
+- polished
+- ready to deploy
+
+Please modify the existing frontend files and provide the updated code.
+If needed, refactor CSS into a clean design system with reusable classes or utility styles.
+Do not remove functionality.
+```
+
+---
+
+# 22. If you want an even stronger prompt
+
+After the first polish pass, send this:
+
+```text
+Now do a second premium pass focused only on the Map View.
+
+Make it feel like a beautiful future graph.
+
+Improvements:
+- “Me” node should feel like the origin point.
+- Goal branches should feel like paths into the future.
+- Use smooth bezier curves.
+- Use subtle gradients on paths.
+- Add hover glow.
+- Add selected state.
+- Add progress rings.
+- Add entrance animation where paths draw in.
+- Make sure the layout is stable and does not jump.
+- Make it responsive.
+- On mobile, simplify into a premium vertical path or card list.
+- Avoid visual clutter.
+- Keep performance smooth.
+```
+
+---
+
+# 23. Quick premium checklist
+
+Before calling it done, check:
+
+## Layout
+
+- [ ] Enough whitespace?
+- [ ] Cards not cramped?
+- [ ] Desktop not too wide?
+- [ ] Mobile not overflowing?
+- [ ] Buttons easy to tap?
+
+## Typography
+
+- [ ] One font family?
+- [ ] Clear heading hierarchy?
+- [ ] Muted text for metadata?
+- [ ] No tiny unreadable text?
+
+## Color
+
+- [ ] One main accent color?
+- [ ] Soft status colors?
+- [ ] No harsh pure black borders?
+- [ ] Background not flat?
+
+## Components
+
+- [ ] Buttons consistent?
+- [ ] Inputs consistent?
+- [ ] Cards consistent?
+- [ ] Badges subtle?
+- [ ] Checkboxes custom?
+
+## Map
+
+- [ ] “Me” node looks intentional?
+- [ ] Paths smooth?
+- [ ] Nodes not cluttered?
+- [ ] Hover states?
+- [ ] Selected state?
+- [ ] Mobile map usable?
+
+## States
+
+- [ ] Empty state beautiful?
+- [ ] Loading skeleton exists?
+- [ ] Error state exists?
+- [ ] Success feedback exists?
+
+## Motion
+
+- [ ] Hover smooth?
+- [ ] Panels animate?
+- [ ] Progress animates?
+- [ ] Reduced motion respected?
